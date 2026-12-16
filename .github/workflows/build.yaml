@@ -19,6 +19,15 @@ jobs:
           targets: wasm32-unknown-unknown
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
+      # What rust-cache leaves out: tools fetched by wasm-pack, worker-build and npx.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/.wasm-pack
+            ~/.cache/worker-build
+            ~/.npm
+          key: tools-${{ runner.os }}-${{ hashFiles('justfile', 'Cargo.lock') }}
+          restore-keys: tools-${{ runner.os }}-
       - uses: taiki-e/install-action@v2
         with:
           tool: just,wasm-pack,worker-build
