@@ -1,6 +1,16 @@
 [workspace]
-resolver = "2"
-members = ["coordinator", "peer", "protocol"]
+resolver = "3"
+members = ["peer", "protocol", "worker"]
+
+[workspace.package]
+edition = "2024"
+license = "GPL-3.0"
+publish = false
+
+[workspace.dependencies]
+protocol = { path = "protocol" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
 
 [profile.release]
 lto = "fat"

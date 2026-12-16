@@ -1,15 +1,13 @@
 # Meeting.rs
 
-Meeting.rs is an online one-to-one video meeting application that utilizes WebRTC, Rust, and WASM technologies. It includes a coordinator server and a peer web page, which allow users to have private and real-time video meetings with a single deployment.
-
-## Contents
+Meeting.rs is a one-to-one video meeting application built with WebRTC, Rust and WebAssembly. Signaling runs on Cloudflare Workers, and audio and video flow directly between the two browsers.
 
 <details>
 
 - [Features](#features)
 - [Usage](#usage)
 - [Deployment](#deployment)
-- [Project status](#project-status)
+- [Layout](#layout)
 - [Contribution](#contribution)
 - [Contact](#contact)
 - [Community](#community)
@@ -18,42 +16,70 @@ Meeting.rs is an online one-to-one video meeting application that utilizes WebRT
 
 ## Features
 
-- [x] Peer to peer connection through WebRTC, with extremely low latency
+- [x] Peer to peer connection through WebRTC, with low latency
 - [x] Video and audio communication
 - [x] Mute or unmute video and audio
 - [x] Screen sharing
+- [x] Private meetings by random invite link
+- [x] TURN relay for restrictive networks (when configured)
+- [x] Automatic reconnection
 
 ## Usage
 
-To compile and run the coordinator server, and to compile the peer, you need to have the Rust toolchain installed. You should also install [wasm-pack](https://rustwasm.github.io/wasm-pack/installer/) and [just](https://github.com/casey/just) to build and run the application. The browser code also needs the WebAssembly target:
+You need the [Rust toolchain](https://rustup.rs), [wasm-pack](https://rustwasm.github.io/wasm-pack/installer/), [just](https://github.com/casey/just) and [Node.js](https://nodejs.org), plus:
 
 ```sh
 rustup target add wasm32-unknown-unknown
 ```
 
-Once you have these prerequisites installed, run the following command:
-
 ```sh
-just coordinator
+cargo install worker-build
 ```
 
-Then follow these steps:
+Then run everything locally:
 
-1. For each user, open a browser tab and navigate to the following address: http://localhost:3000.
-2. Once the page loads, you will find two buttons: "Video and Audio Sharing" and "Screen Sharing". Click on the button corresponding to the content you want to share.
-3. The browser will prompt you for permissions. Grant the respective permissions depending on your choice (e.g., camera and microphone access for video and audio sharing, screen sharing permission for screen sharing).
-4. After granting the necessary permissions, enter the same passphrase as the other user. This passphrase ensures that both users are connected to the same session.
-5. Instantly, both users will be able to see each other in real-time.
+```sh
+just dev
+```
 
-For more detailed information, you can access the web console of your browser.
+1. Open http://localhost:8787. The page shows an invite link.
+2. Send the link to the other person, or open it in a second tab.
+3. Each of you chooses to join with video and audio, or sharing the screen, and grants the permission the browser asks for.
+
+`just lint` and `just test` check the code. `just smoke` tests signaling against a running `just dev`.
 
 ## Deployment
 
-To allow any hosts other than `localhost` to access the coordination server, you can use an Nginx TLS termination proxy. Additionally, the application uses the default Google STUN server, but you can also use your own STUN/TURN server.
+The app deploys to your Cloudflare account. It fits in the free plan for light use.
 
-## Project status
+```sh
+just deploy
+```
 
-The Meeting.rs application is currently functioning exceptionally well, and its design emphasizes minimalism and efficiency through the use of Rust. The application is limited to one-to-one meetings, and plans are underway to add additional features.
+The `Deploy` workflow does the same for tags starting with `v`. It needs the repository secrets `CLOUDFLARE_API_TOKEN` (with permission to edit Workers) and `CLOUDFLARE_ACCOUNT_ID`.
+
+### TURN
+
+Without TURN, only STUN is used and calls fail between some networks. To enable it, create a TURN key in the Cloudflare dashboard (Realtime), then store its id and API token as Worker secrets:
+
+```sh
+npx wrangler secret put TURN_KEY_ID
+```
+
+```sh
+npx wrangler secret put TURN_KEY_API_TOKEN
+```
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `protocol` | Messages and room rules, shared by both sides |
+| `worker` | Signaling server: a Worker and one Durable Object per room |
+| `peer` | Web client, compiled to WebAssembly |
+| `static` | Page and styles |
+
+See [docs/architecture.md](docs/architecture.md) for how it fits together.
 
 ## Contribution
 

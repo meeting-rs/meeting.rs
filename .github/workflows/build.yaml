@@ -6,6 +6,9 @@ on:
   push:
     branches: [master]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -18,14 +21,14 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
         with:
-          tool: just,wasm-pack
-      - name: Check formatting
-        run: cargo fmt --all --check
-      - name: Lint server
-        run: cargo clippy --locked -p coordinator -p protocol --all-targets -- -D warnings
-      - name: Lint web client
-        run: cargo clippy --locked -p peer --target wasm32-unknown-unknown -- -D warnings
-      - name: Build
-        run: just build
-      - name: Test
-        run: cargo test --locked -p coordinator -p protocol
+          tool: just,wasm-pack,worker-build
+      - name: Lint
+        run: just lint
+      - name: Unit tests
+        run: just test
+      - name: Signaling tests
+        run: |
+          just dev > wrangler.log 2>&1 &
+          timeout 600 sh -c 'until curl -fso /dev/null http://127.0.0.1:8787/; do sleep 5; done' \
+            || { cat wrangler.log; exit 1; }
+          just smoke || { cat wrangler.log; exit 1; }

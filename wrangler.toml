@@ -1,0 +1,29 @@
+name = "meeting-rs"
+main = "worker/build/index.js"
+compatibility_date = "2026-11-01"
+
+[build]
+command = "cd worker && worker-build --release"
+watch_dir = ["worker/src", "protocol/src"]
+
+# Run `just peer` first: it writes static/pkg.
+[assets]
+directory = "static"
+
+# One object per room.
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+# New connections per client address.
+[[ratelimits]]
+name = "JOIN_LIMIT"
+namespace_id = "1001"
+
+[ratelimits.simple]
+limit = 30
+period = 60

@@ -2,60 +2,50 @@
 <html lang="en">
 
 <head>
-  <meta content="text/html;charset=utf-8" http-equiv="Content-Type" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
   <link rel="stylesheet" href="style.css" />
 
   <title>Meeting</title>
 </head>
 
 <body>
-  <div class="container">
-    <form id="passphrase-form">
-      <h1>Enter your passphrase to create or join a meeting:</h1>
+  <div class="container" id="lobby">
+    <div>
+      <h1>Send this link to the person you want to meet:</h1>
+      <label for="invite-link" class="invite-label">Invite link:
+        <input type="text" id="invite-link" readonly />
+      </label>
+      <button type="button" class="mButton ripple bg" id="copy-link">Copy</button>
       <div class="tag">
-        <button type="button" class="mButton ripple" id="option-media">Share video and audio</button>
-        <button type="button" class="mButton ripple" id="option-screen">Share screen</button>
+        <button type="button" class="mButton ripple" id="join-camera" disabled>Join with video and audio</button>
+        <button type="button" class="mButton ripple" id="join-screen" disabled>Join sharing screen</button>
       </div>
-
-      <label for="passphrase" class="passphrase">Passphrase: <input type="text" id="passphrase"
-          name="passphrase" /></label>
-      <br />
-      <input type="submit" class="mButton ripple bg" value="Enter" />
-    </form>
+      <p id="join-error" role="alert"></p>
+    </div>
   </div>
 
-  <div class="video-container" id="video-container">
-    <!-- <div class="col"></div> -->
+  <div class="video-container" id="call" hidden>
     <div class="main col">
-      <video class="video_play" id="remote-video" autoplay controls></video>
+      <p id="status" role="status"></p>
+      <video class="video_play" id="remote-video" autoplay playsinline controls></video>
       <div class="controls">
-        <button type="button" id="mute-audio" data-status="active" class="btn mButton ripple bg size-big">
-          Mute Audio
-        </button>
-        <button type="button" id="mute-video" data-status="active" class="btn mButton ripple bg size-big">
-          Mute Video
-        </button>
-        <button onClick="confirmReturnHome()" type="button" class="mButton ripple warning size-big" id="return-home"
-          data-status="active">
-          Exit
-        </button>
+        <button type="button" id="mute-audio" class="mButton ripple bg size-big">Mute Audio</button>
+        <button type="button" id="mute-video" class="mButton ripple bg size-big">Mute Video</button>
+        <button type="button" id="exit" class="mButton ripple warning size-big">Exit</button>
       </div>
     </div>
 
     <div class="side-panel col">
-      <video class="video_play" id="local-video" autoplay controls></video>
+      <video class="video_play" id="local-video" autoplay playsinline muted></video>
     </div>
   </div>
 
   <script type="module">
     import init from "./pkg/peer.js";
-    async function run() {
-      await init();
-    }
-    run();
+    await init();
   </script>
-
-  <script src="script.js"></script>
 </body>
 
 </html>
