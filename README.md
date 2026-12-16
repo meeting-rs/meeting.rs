@@ -60,7 +60,21 @@ The app deploys to your Cloudflare account. It fits in the free plan for light u
 just deploy
 ```
 
-The `Deploy` workflow does the same for tags starting with `v`. It needs the repository secrets `CLOUDFLARE_API_TOKEN` (with permission to edit Workers) and `CLOUDFLARE_ACCOUNT_ID`.
+### Deploy from GitHub
+
+To deploy on every push, connect the repository to the Worker with [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) (the Worker's **Settings → Builds**). Keep the root directory at the repository root, set the production branch to `master`, and turn off builds for other branches.
+
+The build image has no Rust tools, so the build command installs them:
+
+```sh
+curl --proto '=https' -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --target wasm32-unknown-unknown && . "$HOME/.cargo/env" && cargo install wasm-pack worker-build --locked && wasm-pack build --release --weak-refs --no-pack --no-typescript -t web -d ../static/pkg peer
+```
+
+The deploy command:
+
+```sh
+. "$HOME/.cargo/env" && npx wrangler@4.175.0 deploy
+```
 
 ### TURN
 
