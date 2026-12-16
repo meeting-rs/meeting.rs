@@ -164,11 +164,13 @@ impl DurableObject for Room {
             Vec::new()
         };
 
-        // A reconnecting client replaces its own dead socket.
+        // A returning client takes over its own seat. Telling the old socket why
+        // matters if it is alive, as in a duplicated tab: the two would otherwise
+        // keep replacing each other.
         for stale in self.members() {
             if Self::member_id(&stale).as_ref() == Some(&id) {
                 stale.serialize_attachment("")?;
-                let _ = stale.close(Some(1000), Some("replaced"));
+                let _ = reject(&stale, "You joined this meeting from another tab.");
             }
         }
         let others = self.members();
@@ -189,7 +191,7 @@ impl DurableObject for Room {
                     ice_servers,
                 })?;
             }
-            Admission::Full => reject(&pair.server, "This room is full.")?,
+            Admission::Full => reject(&pair.server, "This meeting already has two people.")?,
         }
         Response::from_websocket(pair.client)
     }

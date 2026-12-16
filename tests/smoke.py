@@ -90,7 +90,7 @@ def pairs_and_relays():
     a.send({"Offer": "o"}); assert b.recv() == {"Signal": {"Offer": "o"}}
     b.send({"Answer": "a"}); assert a.recv() == {"Signal": {"Answer": "a"}}
     third = Client(room)
-    assert "Error" in third.recv()
+    assert "two people" in third.recv()["Error"]
     a.close(); b.close(); third.close()
 
 def another_can_join_after_one_leaves():
@@ -107,6 +107,7 @@ def a_reconnect_replaces_the_old_socket():
     room, peer = new_id(), new_id()
     old = Client(room, peer)
     new = Client(room, peer)
+    assert "another tab" in old.recv()["Error"]
     other = Client(room)
     assert new.recv()["Ready"]["role"] == "Initiator"
     assert other.recv()["Ready"]["role"] == "Responder"

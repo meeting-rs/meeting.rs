@@ -48,6 +48,9 @@ pub fn main() -> Result<(), JsValue> {
     })
     .forget();
 
+    if let Some(notice) = room::take_notice() {
+        dom::set_text("join-error", &notice);
+    }
     dom::set_disabled("join", false);
     Ok(())
 }

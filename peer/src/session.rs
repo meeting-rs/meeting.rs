@@ -28,7 +28,7 @@ enum End {
 
 pub(crate) async fn run(room_id: String, local: Local, mut changes: Changes) {
     // Lets the server recognise this client when it reconnects.
-    let Ok(peer) = room::random_id() else {
+    let Ok(peer) = room::peer_id() else {
         return dom::status("This browser cannot generate random numbers.");
     };
     let url = match socket_url(&room_id, &peer) {
@@ -38,7 +38,7 @@ pub(crate) async fn run(room_id: String, local: Local, mut changes: Changes) {
     let mut failures = 0;
     while failures < MAX_ATTEMPTS {
         match connect(&url, &local, &mut changes, &mut failures).await {
-            Ok(End::Refused(reason)) => return dom::status(&reason),
+            Ok(End::Refused(reason)) => return room::leave_with_notice(&reason),
             Ok(End::Dropped) => dom::status("Disconnected. Reconnecting…"),
             Err(error) => {
                 warn!("Signaling failed:", error);

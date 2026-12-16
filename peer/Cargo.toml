@@ -65,5 +65,6 @@ features = [
     "RtcSessionDescriptionInit",
     "RtcSignalingState",
     "RtcTrackEvent",
+    "Storage",
     "Window",
 ]
