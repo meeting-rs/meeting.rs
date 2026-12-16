@@ -8,17 +8,18 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{
     MediaStream, RtcConfiguration, RtcIceCandidateInit, RtcIceConnectionState, RtcOfferOptions,
-    RtcPeerConnection, RtcPeerConnectionIceEvent, RtcSdpType, RtcSessionDescriptionInit,
-    RtcTrackEvent,
+    RtcPeerConnection, RtcPeerConnectionIceEvent, RtcRtpTransceiver, RtcRtpTransceiverDirection,
+    RtcSdpType, RtcSessionDescriptionInit, RtcTrackEvent,
 };
 
-use crate::{dom, media};
+use crate::{dom, local::Outgoing};
 
 /// Signals on their way to the server, in order.
 pub(crate) type Outbox = UnboundedSender<Signal>;
 
 pub(crate) struct Call {
     pc: RtcPeerConnection,
+    outgoing: Outgoing,
     outbox: Outbox,
     _on_candidate: Closure<dyn FnMut(RtcPeerConnectionIceEvent)>,
     _on_track: Closure<dyn FnMut(RtcTrackEvent)>,
@@ -29,14 +30,10 @@ impl Call {
     pub(crate) async fn start(
         role: Role,
         ice_servers: &[IceServer],
-        local: &MediaStream,
+        outgoing: Outgoing,
         outbox: Outbox,
     ) -> Result<Call, JsValue> {
         let pc = peer_connection(ice_servers)?;
-        for track in media::tracks(local) {
-            pc.add_track_0(&track, local);
-        }
-
         let on_candidate = Closure::<dyn FnMut(_)>::new({
             let outbox = outbox.clone();
             move |event: RtcPeerConnectionIceEvent| {
@@ -51,9 +48,11 @@ impl Call {
         });
         pc.set_onicecandidate(Some(on_candidate.as_ref().unchecked_ref()));
 
-        let on_track = Closure::<dyn FnMut(_)>::new(|event: RtcTrackEvent| {
-            let stream: MediaStream = event.streams().get(0).unchecked_into();
-            dom::set_video("remote-video", Some(&stream));
+        // Tracks are swapped in and out, so they arrive without a stream.
+        let remote = MediaStream::new()?;
+        let on_track = Closure::<dyn FnMut(_)>::new(move |event: RtcTrackEvent| {
+            remote.add_track(&event.track());
+            dom::set_video("remote-video", Some(&remote));
         });
         pc.set_ontrack(Some(on_track.as_ref().unchecked_ref()));
 
@@ -86,15 +85,39 @@ impl Call {
 
         let call = Call {
             pc,
+            outgoing,
             outbox,
             _on_candidate: on_candidate,
             _on_track: on_track,
             _on_state: on_state,
         };
         if role == Role::Initiator {
+            // One slot per entry of `Outgoing`, whether or not it is in use yet,
+            // so that sharing a screen never needs a new offer.
+            for kind in ["audio", "video", "audio"] {
+                call.pc.add_transceiver_with_str(kind);
+            }
+            call.attach().await?;
             offer(&call.pc, &call.outbox, false).await?;
         }
         Ok(call)
+    }
+
+    /// Replaces what this side is sending.
+    pub(crate) async fn send(&mut self, outgoing: Outgoing) -> Result<(), JsValue> {
+        self.outgoing = outgoing;
+        self.attach().await
+    }
+
+    /// Puts the outgoing tracks into their slots. The responder has no slots
+    /// until the first offer arrives.
+    async fn attach(&self) -> Result<(), JsValue> {
+        for (transceiver, track) in self.pc.get_transceivers().iter().zip(&self.outgoing) {
+            let transceiver: RtcRtpTransceiver = transceiver.unchecked_into();
+            transceiver.set_direction(RtcRtpTransceiverDirection::Sendrecv);
+            JsFuture::from(transceiver.sender().replace_track(track.as_ref())).await?;
+        }
+        Ok(())
     }
 
     /// Applies what the other peer sent.
@@ -102,6 +125,7 @@ impl Call {
         match signal {
             Signal::Offer(sdp) => {
                 self.set_remote(RtcSdpType::Offer, &sdp).await?;
+                self.attach().await?;
                 let answer = JsFuture::from(self.pc.create_answer()).await?;
                 let answer = sdp_of(&answer)?;
                 set_local(&self.pc, RtcSdpType::Answer, &answer).await?;

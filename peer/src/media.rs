@@ -1,7 +1,7 @@
 //! Camera, microphone and screen capture.
 
 use gloo_utils::window;
-use js_sys::Array;
+use js_sys::{Array, Reflect};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{
@@ -9,31 +9,29 @@ use web_sys::{
     MediaStreamConstraints, MediaStreamTrack,
 };
 
-#[derive(Clone, Copy)]
-pub(crate) enum Source {
-    Camera,
-    Screen,
+/// Asks for whichever of camera and microphone exist. The user may refuse.
+pub(crate) async fn camera_and_microphone() -> Result<MediaStream, JsValue> {
+    let constraints = MediaStreamConstraints::new();
+    constraints.set_video(&has_device(MediaDeviceKind::Videoinput).await?.into());
+    constraints.set_audio(&has_device(MediaDeviceKind::Audioinput).await?.into());
+    let promise = devices()?.get_user_media_with_constraints(&constraints)?;
+    Ok(JsFuture::from(promise).await?.unchecked_into())
 }
 
-/// Asks the browser for the local tracks. The user may refuse.
-pub(crate) async fn capture(source: Source) -> Result<MediaStream, JsValue> {
-    let audio = has_device(MediaDeviceKind::Audioinput).await?;
-    match source {
-        Source::Camera => {
-            let video = has_device(MediaDeviceKind::Videoinput).await?;
-            user_media(video, audio).await
-        }
-        Source::Screen => {
-            // Screen first: browsers require it to follow the click closely.
-            let stream = display_media().await?;
-            if audio {
-                for track in tracks(&user_media(false, true).await?) {
-                    stream.add_track(&track);
-                }
-            }
-            Ok(stream)
-        }
-    }
+/// Must be called straight from a click, as browsers require.
+pub(crate) fn screen() -> Result<js_sys::Promise, JsValue> {
+    let constraints = DisplayMediaStreamConstraints::new();
+    constraints.set_audio(&JsValue::from_bool(true));
+    Ok(devices()?
+        .get_display_media_with_constraints(&constraints)?
+        .unchecked_into())
+}
+
+/// Most phones cannot share their screen.
+pub(crate) fn can_share_screen() -> bool {
+    devices()
+        .and_then(|devices| Reflect::has(&devices, &"getDisplayMedia".into()))
+        .unwrap_or(false)
 }
 
 pub(crate) fn tracks(stream: &MediaStream) -> Vec<MediaStreamTrack> {
@@ -42,21 +40,6 @@ pub(crate) fn tracks(stream: &MediaStream) -> Vec<MediaStreamTrack> {
         .iter()
         .map(|track| track.unchecked_into())
         .collect()
-}
-
-async fn user_media(video: bool, audio: bool) -> Result<MediaStream, JsValue> {
-    let constraints = MediaStreamConstraints::new();
-    constraints.set_video(&JsValue::from_bool(video));
-    constraints.set_audio(&JsValue::from_bool(audio));
-    let promise = devices()?.get_user_media_with_constraints(&constraints)?;
-    Ok(JsFuture::from(promise).await?.unchecked_into())
-}
-
-async fn display_media() -> Result<MediaStream, JsValue> {
-    let constraints = DisplayMediaStreamConstraints::new();
-    constraints.set_audio(&JsValue::from_bool(true));
-    let promise = devices()?.get_display_media_with_constraints(&constraints)?;
-    Ok(JsFuture::from(promise).await?.unchecked_into())
 }
 
 async fn has_device(kind: MediaDeviceKind) -> Result<bool, JsValue> {

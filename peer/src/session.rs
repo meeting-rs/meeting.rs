@@ -7,9 +7,13 @@ use gloo_timers::future::TimeoutFuture;
 use gloo_utils::window;
 use protocol::ServerMessage;
 use wasm_bindgen::prelude::*;
-use web_sys::MediaStream;
 
-use crate::{call::Call, dom, room};
+use crate::{
+    call::Call,
+    dom,
+    local::{Changes, Local},
+    room,
+};
 
 const RETRY_MILLIS: u32 = 2_000;
 const MAX_ATTEMPTS: u32 = 5;
@@ -22,7 +26,7 @@ enum End {
     Refused(String),
 }
 
-pub(crate) async fn run(room_id: String, local: MediaStream) {
+pub(crate) async fn run(room_id: String, local: Local, mut changes: Changes) {
     // Lets the server recognise this client when it reconnects.
     let Ok(peer) = room::random_id() else {
         return dom::status("This browser cannot generate random numbers.");
@@ -33,7 +37,7 @@ pub(crate) async fn run(room_id: String, local: MediaStream) {
     };
     let mut failures = 0;
     while failures < MAX_ATTEMPTS {
-        match connect(&url, &local, &mut failures).await {
+        match connect(&url, &local, &mut changes, &mut failures).await {
             Ok(End::Refused(reason)) => return dom::status(&reason),
             Ok(End::Dropped) => dom::status("Disconnected. Reconnecting…"),
             Err(error) => {
@@ -47,7 +51,12 @@ pub(crate) async fn run(room_id: String, local: MediaStream) {
     dom::status("Could not connect. Reload the page to try again.");
 }
 
-async fn connect(url: &str, local: &MediaStream, failures: &mut u32) -> Result<End, JsValue> {
+async fn connect(
+    url: &str,
+    local: &Local,
+    changes: &mut Changes,
+    failures: &mut u32,
+) -> Result<End, JsValue> {
     let socket = WebSocket::open(url).map_err(|err| JsValue::from(err.to_string()))?;
     let (mut write, read) = socket.split();
     let mut read = read.fuse();
@@ -56,6 +65,13 @@ async fn connect(url: &str, local: &MediaStream, failures: &mut u32) -> Result<E
 
     loop {
         select! {
+            _ = changes.next().fuse() => {
+                if let Some(call) = &mut call
+                    && let Err(error) = call.send(local.outgoing()).await
+                {
+                    warn!("Could not change what is sent:", error);
+                }
+            }
             signal = signals.next().fuse() => {
                 // `outbox` is alive in this scope, so the channel cannot end.
                 let Some(signal) = signal else { continue };
@@ -79,11 +95,12 @@ async fn connect(url: &str, local: &MediaStream, failures: &mut u32) -> Result<E
                     ServerMessage::Ready { role, ice_servers } => {
                         *failures = 0;
                         dom::status("Connecting…");
+                        dom::set_hidden("waiting", true);
                         drop(call.take());
-                        call = Some(Call::start(role, &ice_servers, local, outbox.clone()).await?);
+                        call = Some(Call::start(role, &ice_servers, local.outgoing(), outbox.clone()).await?);
                     }
                     ServerMessage::Signal(signal) => {
-                        if let Some(call) = &call
+                        if let Some(call) = &mut call
                             && let Err(error) = call.receive(signal).await
                         {
                             warn!("Could not apply a signal:", error);
@@ -91,7 +108,8 @@ async fn connect(url: &str, local: &MediaStream, failures: &mut u32) -> Result<E
                     }
                     ServerMessage::PeerLeft => {
                         call = None;
-                        dom::status("The other person left. Waiting for someone to join…");
+                        dom::status("Your guest left.");
+                        dom::set_hidden("waiting", false);
                     }
                     ServerMessage::Error(reason) => return Ok(End::Refused(reason)),
                 }

@@ -1,244 +1,295 @@
-body {
-  font-family: Arial, sans-serif;
-  margin: 0;
-  padding: 0;
+:root {
+  --bg: #0f1115;
+  --surface: #1a1d24;
+  --surface-high: #262a33;
+  --text: #f2f3f5;
+  --muted: #a3a9b6;
+  --accent: #4f7cff;
+  --danger: #e5484d;
+  --radius: 14px;
+  --bar: 96px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg);
 }
 
-.container {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 100vh;
-  background-color: #e6e6e6;
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
 }
 
 [hidden] {
   display: none !important;
 }
 
-.container > div {
-  border-radius: 10px;
-  background-color: #f2f2f2;
-  padding: 2rem;
-  text-align: center;
-}
-
-#invite-link {
-  width: min(30rem, 70vw);
-}
-
-#join-error {
-  color: #c03;
-}
-
-#status {
-  text-align: center;
-}
-
-label {
-  font-size: 1.2rem;
-  margin-bottom: 0.5rem;
-}
-
-input[type="text"] {
-  font-size: 1.2rem;
-  padding: 0.5rem;
-  border-radius: 5px;
-  border: 2px solid #ccc;
-  margin-bottom: 1rem;
-}
-
-.video-container {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  /* flex-direction: column; */
-  /* flex-wrap: wrap; */
-  height: 100vh;
-  width: 100vw;
-  overflow: hidden;
-  background-color: #f2f2f2;
-  /* align-items: flex-start; */
-}
-
-.col {
-  flex-basis: 30%;
-  /* padding-top: 30vh; */
-}
-
-.main {
-  /* flex-basis: 60%; */
-  /* margin-right: 20px; */
-  /*  */
-  /* min-width: 33vw; */
-  min-height: 50vh;
-  margin-right: 30px;
-  flex: 2;
-  padding: 0 80px;
+h1,
+h2 {
   margin: 0;
 }
-.side-panel {
-  flex: 1;
-  padding: 40px 40px 0 0;
-  height: 100%;
+
+h1 {
+  font-size: 1.75rem;
 }
 
-#remote-video {
-  min-width: 30vw;
-  min-height: 40vh;
+h2 {
+  font-size: 1.25rem;
 }
 
-#local-video {
-  /* width: 20vh; */
+.hint {
+  color: var(--muted);
+  margin: 0;
 }
 
-video {
-  border-radius: 8px 10px;
-  /* width: 38vw; */
-  width: 100%;
-  /* height: 100%; */
-}
-
-.video-frame {
-  /* background-color: #fff; */
-  border-radius: 8px;
-  width: 80vw;
-  max-height: 50vh;
-  display: flex;
-  justify-content: space-between;
-}
-
-.controls {
-  padding-top: 30px;
-  display: flex;
-  justify-content: center;
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 50px;
+.icon {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 button {
-  background-color: #555;
-  padding: 5px 10px;
-  border: none;
-  color: #fff;
-  margin-right: 15px;
-  border-radius: 8px;
+  font: inherit;
+  color: inherit;
+  border: 0;
   cursor: pointer;
-}
-
-.controls button {
-  margin: 0 5px; /* Adjust the margin as needed for spacing */
-}
-
-@media screen and (max-width: 767px) {
-  .side-panel {
-    display: none;
-  }
-
-  .main {
-    padding: 0 10px;
-  }
 }
 
 button:disabled {
-  opacity: 0.5;
+  opacity: 0.4;
   cursor: default;
 }
 
-.mButton {
-  box-sizing: border-box;
-  display: inline-block;
-  padding: 6px 1em;
-  border-radius: 4px;
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  background: var(--surface-high);
+}
+
+.button.primary {
+  background: var(--accent);
   color: #fff;
-  font-family: inherit;
-  background-color: #000;
-  user-select: none;
-  cursor: pointer;
+  font-weight: 600;
+}
+
+.button.wide {
+  width: 100%;
+  padding: 14px;
+}
+
+/* Lobby */
+
+.lobby {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.card {
+  width: min(440px, 100%);
+  display: grid;
+  gap: 18px;
+  padding: 32px;
+  border-radius: var(--radius);
+  background: var(--surface);
   text-align: center;
-  box-shadow: 0px 3px 1px -2px rgba(0, 0, 0, 0.2),
-    0px 2px 2px 0px rgba(0, 0, 0, 0.14), 0px 1px 5px 0px rgba(0, 0, 0, 0.12);
-  &.primary {
-    background-color: #09f;
-  }
-
-  &.warning {
-    background-color: #f90;
-  }
-
-  &.info {
-    background-color: #c03;
-  }
-
-  &.pure {
-    border: 1px solid #ccc;
-    color: rgba(0, 0, 0, 0.65);
-    background-color: #fff;
-
-    &::after {
-      background-image: radial-gradient(circle, #ccc 10%, transparent 11%);
-    }
-  }
-
-  &.circle {
-    border-radius: 1.5em;
-  }
-
-  &.block {
-    width: 100%;
-    display: block;
-  }
 }
 
-.ripple {
+.invite {
+  display: flex;
+  gap: 8px;
+}
+
+.invite input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--surface-high);
+  border-radius: 10px;
+  padding: 0 12px;
+}
+
+.error {
+  margin: 0;
+  color: #ff8b8f;
+}
+
+.error:empty {
+  display: none;
+}
+
+/* Meeting */
+
+.stage {
   position: relative;
+  height: 100dvh;
   overflow: hidden;
+}
 
-  &::after {
-    content: "";
-    display: block;
-    position: absolute;
-    width: 100%;
-    height: 100%;
-    top: 0;
-    left: 0;
-    pointer-events: none;
-    background-image: radial-gradient(circle, #fff 10%, transparent 11%);
-    background-repeat: no-repeat;
-    background-position: 50%;
-    transform: scale(12, 12);
-    opacity: 0;
-    transition: transform 0.6s, opacity 0.6s;
-  }
+#remote-video {
+  width: 100%;
+  height: calc(100% - var(--bar));
+  /* `contain` so a shared screen is never cropped. */
+  object-fit: contain;
+}
 
-  &:active::after {
-    transform: scale(0, 0);
-    opacity: 0.3;
-    transition: 0s;
-  }
+.status {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 28px);
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 60%);
+  font-size: 0.9rem;
+  text-align: center;
 }
-.bg {
-  background-color: #1976d2 !important;
+
+.status:empty {
+  display: none;
 }
-.warning {
-  background-color: #f4c043;
-  box-shadow: 0px 3px 1px -2px rgba(244, 192, 67, 0.2), 0px 2px 2px 0px rgba(244, 192, 67, 0.14), 0px 1px 5px 0px rgba(244, 192, 67, 0.12);
+
+.waiting {
+  position: absolute;
+  inset: 0 0 var(--bar);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px;
+  text-align: center;
 }
-.tag {
-  padding: 10px 0;
+
+.self {
+  position: absolute;
+  right: 16px;
+  bottom: calc(var(--bar) + 12px);
+  width: clamp(130px, 22vw, 300px);
+  aspect-ratio: 16 / 10;
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 50%);
 }
-.invite-label {
-  font-size: 1rem;
+
+/* Kept in the page, but out of sight, so the video keeps playing. */
+.self.minimized {
+  visibility: hidden;
 }
-.video_play {
-  box-shadow: 0 0 5px 0;
-  background: #000;
+
+#local-video {
+  width: 100%;
+  height: 100%;
   object-fit: cover;
+  transform: scaleX(-1);
 }
-.size-big {
-  font-size: 1.2rem;
-  padding: 0.5rem 1.5rem;
- border-radius: 5px;
+
+/* A shared screen must not be mirrored or cropped. */
+.self.sharing #local-video {
+  transform: none;
+  object-fit: contain;
+}
+
+.self figcaption {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 60%);
+  font-size: 0.8rem;
+}
+
+.self-toggle {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 60%);
+}
+
+.self-restore {
+  position: absolute;
+  right: 16px;
+  bottom: calc(var(--bar) + 12px);
+  font-size: 0.9rem;
+}
+
+.controls {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--bar);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px env(safe-area-inset-bottom);
+  background: var(--surface);
+}
+
+.control {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 96px;
+  padding: 10px 4px;
+  border-radius: 12px;
+  background: var(--surface-high);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.control[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.control.leave {
+  background: var(--danger);
+  color: #fff;
+}
+
+@media (max-width: 560px) {
+  .controls {
+    gap: 6px;
+  }
+
+  .control {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.65rem;
+  }
+
+  .self {
+    aspect-ratio: 3 / 4;
+  }
 }

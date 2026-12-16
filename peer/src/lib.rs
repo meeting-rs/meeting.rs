@@ -2,17 +2,19 @@
 
 mod call;
 mod dom;
+mod local;
 mod media;
 mod room;
 mod session;
 
 use gloo_events::EventListener;
+use gloo_timers::callback::Timeout;
 use gloo_utils::window;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
-use web_sys::{HtmlButtonElement, HtmlInputElement, MediaStream};
+use web_sys::HtmlInputElement;
 
-use crate::media::Source;
+use crate::local::Local;
 
 #[wasm_bindgen(start)]
 pub fn main() -> Result<(), JsValue> {
@@ -22,30 +24,23 @@ pub fn main() -> Result<(), JsValue> {
     let link = window().location().href()?;
     dom::element::<HtmlInputElement>("invite-link").set_value(&link);
 
-    on_click("copy-link", move || {
-        let link = link.clone();
-        spawn_local(async move {
-            let promise = window().navigator().clipboard().write_text(&link);
-            if JsFuture::from(promise).await.is_ok() {
-                dom::set_text("copy-link", "Copied");
-            }
-        });
-    });
-    for (id, source) in [
-        ("join-camera", Source::Camera),
-        ("join-screen", Source::Screen),
+    for (button, label, text) in [
+        ("copy-link", "copy-link", "Copy"),
+        ("copy-link-call", "copy-link-call", "Copy invite link"),
+        ("invite", "invite-label", "Invite"),
     ] {
-        let room = room.clone();
-        on_click(id, move || {
-            spawn_local(join(room.clone(), source));
+        copy_on_click(button, label, text, link.clone());
+    }
+    dom::on_click("join", move || spawn_local(join(room.clone())));
+    for (id, minimized) in [("minimize", true), ("restore", false)] {
+        dom::on_click(id, move || {
+            dom::toggle_class("self", "minimized", minimized);
+            dom::set_hidden("restore", !minimized);
         });
     }
-    on_click("exit", || {
-        // A fresh page without the fragment: new room, media released.
-        let location = window().location();
-        if let Ok(path) = location.pathname() {
-            let _ = location.replace(&path);
-        }
+    // Back to the lobby of the same room, with camera and microphone released.
+    dom::on_click("leave", || {
+        let _ = window().location().reload();
     });
     // A different invite link pasted into this tab.
     EventListener::new(&window(), "hashchange", |_| {
@@ -53,65 +48,41 @@ pub fn main() -> Result<(), JsValue> {
     })
     .forget();
 
-    set_join_enabled(true);
+    dom::set_disabled("join", false);
     Ok(())
 }
 
-async fn join(room: String, source: Source) {
-    set_join_enabled(false);
+async fn join(room: String) {
+    dom::set_disabled("join", true);
     dom::set_text("join-error", "");
-    let local = match media::capture(source).await {
-        Ok(local) if local.get_tracks().length() > 0 => local,
+    let stream = match media::camera_and_microphone().await {
+        Ok(stream) if stream.get_tracks().length() > 0 => stream,
         result => {
             gloo_console::warn!("Capture failed:", result.err().unwrap_or(JsValue::NULL));
             dom::set_text(
                 "join-error",
-                "Could not access your camera, microphone or screen. Check the permissions and try again.",
+                "Could not use your camera or microphone. Check the permissions and try again.",
             );
-            return set_join_enabled(true);
+            return dom::set_disabled("join", false);
         }
     };
 
-    show_local(&local);
+    let (local, changes) = Local::new(&stream);
+    local.bind_controls();
     dom::set_hidden("lobby", true);
     dom::set_hidden("call", false);
-    dom::status("Waiting for someone to join…");
-    session::run(room, local).await;
+    session::run(room, local, changes).await;
 }
 
-fn show_local(local: &MediaStream) {
-    dom::set_video("local-video", Some(local));
-    for (button, kind, label) in [
-        ("mute-audio", "audio", "Audio"),
-        ("mute-video", "video", "Video"),
-    ] {
-        let tracks: Vec<_> = media::tracks(local)
-            .into_iter()
-            .filter(|track| track.kind() == kind)
-            .collect();
-        dom::element::<HtmlButtonElement>(button).set_disabled(tracks.is_empty());
-        let mut muted = false;
-        on_click(button, move || {
-            muted = !muted;
-            for track in &tracks {
-                track.set_enabled(!muted);
-            }
-            let verb = if muted { "Unmute" } else { "Mute" };
-            dom::set_text(button, &format!("{verb} {label}"));
+/// Copies the invite link and says so on the button for a moment.
+fn copy_on_click(button: &str, label: &'static str, text: &'static str, link: String) {
+    dom::on_click(button, move || {
+        let link = link.clone();
+        spawn_local(async move {
+            let promise = window().navigator().clipboard().write_text(&link);
+            let done = JsFuture::from(promise).await.is_ok();
+            dom::set_text(label, if done { "Copied" } else { "Copy failed" });
+            Timeout::new(2_000, move || dom::set_text(label, text)).forget();
         });
-    }
-}
-
-/// Listens for the life of the page.
-fn on_click(id: &str, mut action: impl FnMut() + 'static) {
-    EventListener::new(&dom::element::<HtmlButtonElement>(id), "click", move |_| {
-        action()
-    })
-    .forget();
-}
-
-fn set_join_enabled(enabled: bool) {
-    for id in ["join-camera", "join-screen"] {
-        dom::element::<HtmlButtonElement>(id).set_disabled(!enabled);
-    }
+    });
 }
