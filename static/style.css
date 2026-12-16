@@ -137,6 +137,34 @@ input:focus-visible {
   display: none;
 }
 
+.devices {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--surface-high);
+  border-radius: 10px;
+}
+
+.devices legend {
+  padding: 0 8px;
+  color: var(--muted);
+}
+
+.devices label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.devices input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
 /* Meeting */
 
 .stage {
@@ -212,6 +240,58 @@ input:focus-visible {
 .self.sharing #local-video {
   transform: none;
   object-fit: contain;
+}
+
+.self.off #local-video {
+  visibility: hidden;
+}
+
+.self.off::before {
+  content: "Camera off";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* Hidden, not removed: its sound keeps playing. */
+.stage.remote-off #remote-video {
+  visibility: hidden;
+}
+
+.remote-off#remote-off,
+.hear,
+.notice {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 28px);
+  margin: 0;
+  text-align: center;
+}
+
+.remote-off#remote-off {
+  top: calc((100% - var(--bar)) / 2);
+  color: var(--muted);
+}
+
+.hear {
+  top: 64px;
+}
+
+.notice {
+  bottom: calc(var(--bar) + 12px);
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--danger);
+  font-size: 0.9rem;
+}
+
+.notice:empty {
+  display: none;
 }
 
 .self figcaption {

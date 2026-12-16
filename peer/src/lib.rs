@@ -32,6 +32,7 @@ pub fn main() -> Result<(), JsValue> {
         copy_on_click(button, label, text, link.clone());
     }
     dom::on_click("join", move || spawn_local(join(room.clone())));
+    dom::on_click("hear", dom::play_remote);
     for (id, minimized) in [("minimize", true), ("restore", false)] {
         dom::on_click(id, move || {
             dom::toggle_class("self", "minimized", minimized);
@@ -58,19 +59,26 @@ pub fn main() -> Result<(), JsValue> {
 async fn join(room: String) {
     dom::set_disabled("join", true);
     dom::set_text("join-error", "");
-    let stream = match media::camera_and_microphone().await {
-        Ok(stream) if stream.get_tracks().length() > 0 => stream,
-        result => {
-            gloo_console::warn!("Capture failed:", result.err().unwrap_or(JsValue::NULL));
-            dom::set_text(
-                "join-error",
-                "Could not use your camera or microphone. Check the permissions and try again.",
-            );
-            return dom::set_disabled("join", false);
+    // Nothing is opened unless it was switched on.
+    let camera = dom::is_checked("use-camera");
+    let microphone = dom::is_checked("use-microphone");
+    let stream = if camera || microphone {
+        match media::capture(camera, microphone).await {
+            Ok(stream) => Some(stream),
+            Err(error) => {
+                gloo_console::warn!("Capture failed:", error);
+                dom::set_text(
+                    "join-error",
+                    "Could not open the devices you switched on. Check the permissions, or switch them off and join without.",
+                );
+                return dom::set_disabled("join", false);
+            }
         }
+    } else {
+        None
     };
 
-    let (local, changes) = Local::new(&stream);
+    let (local, changes) = Local::new(stream.as_ref());
     local.bind_controls();
     dom::set_hidden("lobby", true);
     dom::set_hidden("call", false);

@@ -1,9 +1,11 @@
 //! Small helpers over the page in `static/index.html`.
 
 use gloo_events::EventListener;
+use gloo_timers::callback::Timeout;
 use gloo_utils::document;
 use wasm_bindgen::prelude::*;
-use web_sys::{Element, HtmlElement, HtmlMediaElement, MediaStream};
+use wasm_bindgen_futures::{JsFuture, spawn_local};
+use web_sys::{Element, HtmlElement, HtmlInputElement, HtmlMediaElement, MediaStream};
 
 pub(crate) fn element<T: JsCast>(id: &str) -> T {
     document()
@@ -47,4 +49,26 @@ pub(crate) fn set_video(id: &str, stream: Option<&MediaStream>) {
 
 pub(crate) fn status(text: &str) {
     set_text("status", text);
+}
+
+pub(crate) fn is_checked(id: &str) -> bool {
+    element::<HtmlInputElement>(id).checked()
+}
+
+/// A short-lived message about this side's devices.
+pub(crate) fn notice(text: &str) {
+    set_text("media-error", text);
+    Timeout::new(5_000, || set_text("media-error", "")).forget();
+}
+
+/// Browsers may refuse to start sound by itself, above all when this side has no
+/// camera or microphone open. Then a button asks for the click they want.
+pub(crate) fn play_remote() {
+    let Ok(promise) = element::<HtmlMediaElement>("remote-video").play() else {
+        return;
+    };
+    spawn_local(async move {
+        let blocked = JsFuture::from(promise).await.is_err();
+        set_hidden("hear", !blocked);
+    });
 }

@@ -43,8 +43,6 @@ features = [
     "HtmlInputElement",
     "HtmlMediaElement",
     "Location",
-    "MediaDeviceInfo",
-    "MediaDeviceKind",
     "MediaDevices",
     "MediaStream",
     "MediaStreamConstraints",

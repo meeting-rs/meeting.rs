@@ -22,12 +22,39 @@ pub(crate) struct Local {
     changed: UnboundedSender<()>,
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Device {
+    Microphone,
+    Camera,
+}
+
+impl Device {
+    fn button(self) -> &'static str {
+        match self {
+            Device::Microphone => "mic",
+            Device::Camera => "camera",
+        }
+    }
+}
+
 struct State {
     microphone: Option<MediaStreamTrack>,
     camera: Option<MediaStreamTrack>,
     screen: Option<Screen>,
     /// A screen picker is open.
     choosing: bool,
+    /// A permission prompt is open, per [`Device`].
+    asking: [bool; 2],
+}
+
+impl State {
+    /// The open track of a device. `None` means the device is not in use.
+    fn track(&mut self, device: Device) -> &mut Option<MediaStreamTrack> {
+        match device {
+            Device::Microphone => &mut self.microphone,
+            Device::Camera => &mut self.camera,
+        }
+    }
 }
 
 struct Screen {
@@ -38,9 +65,10 @@ struct Screen {
 }
 
 impl Local {
-    pub(crate) fn new(stream: &MediaStream) -> (Local, Changes) {
-        let find = |kind: &str| {
-            media::tracks(stream)
+    /// `stream` holds whatever was opted into before joining.
+    pub(crate) fn new(stream: Option<&MediaStream>) -> (Local, Changes) {
+        let find = |kind: &str| -> Option<MediaStreamTrack> {
+            media::tracks(stream?)
                 .into_iter()
                 .find(|track| track.kind() == kind)
         };
@@ -51,6 +79,7 @@ impl Local {
                 camera: find("video"),
                 screen: None,
                 choosing: false,
+                asking: [false; 2],
             })),
             changed,
         };
@@ -71,15 +100,63 @@ impl Local {
 
     /// Wires the meeting controls to this media.
     pub(crate) fn bind_controls(&self) {
-        let state = self.state.borrow();
-        toggle_button("mic", state.microphone.clone(), "Mute", "Unmute");
-        toggle_button("camera", state.camera.clone(), "Stop video", "Start video");
-        drop(state);
+        for device in [Device::Microphone, Device::Camera] {
+            let local = self.clone();
+            dom::on_click(device.button(), move || local.toggle(device));
+            self.show_device(device);
+        }
 
         dom::set_hidden("share", !media::can_share_screen());
         let local = self.clone();
         dom::on_click("share", move || local.toggle_screen());
         self.show_preview();
+    }
+
+    /// Opens a device, or closes it so that it is really released.
+    fn toggle(&self, device: Device) {
+        let open = self.state.borrow_mut().track(device).take();
+        if let Some(track) = open {
+            track.stop();
+            return self.device_changed(device);
+        }
+        if std::mem::replace(&mut self.state.borrow_mut().asking[device as usize], true) {
+            return;
+        }
+        let local = self.clone();
+        spawn_local(async move {
+            let camera = device == Device::Camera;
+            let result = media::capture(camera, !camera).await;
+            local.state.borrow_mut().asking[device as usize] = false;
+            match result.map(|stream| media::tracks(&stream).into_iter().next()) {
+                Ok(Some(track)) => {
+                    *local.state.borrow_mut().track(device) = Some(track);
+                    local.device_changed(device);
+                }
+                _ => dom::notice(if camera {
+                    "Could not use your camera. Check the permission."
+                } else {
+                    "Could not use your microphone. Check the permission."
+                }),
+            }
+        });
+    }
+
+    fn device_changed(&self, device: Device) {
+        self.show_device(device);
+        self.show_preview();
+        let _ = self.changed.unbounded_send(());
+    }
+
+    fn show_device(&self, device: Device) {
+        let off = self.state.borrow_mut().track(device).is_none();
+        let label = match (device, off) {
+            (Device::Microphone, false) => "Mute",
+            (Device::Microphone, true) => "Unmute",
+            (Device::Camera, false) => "Stop video",
+            (Device::Camera, true) => "Start video",
+        };
+        dom::set_attribute(device.button(), "aria-pressed", &off.to_string());
+        dom::set_text(&format!("{}-label", device.button()), label);
     }
 
     fn toggle_screen(&self) {
@@ -155,6 +232,7 @@ impl Local {
 
     fn show_preview(&self) {
         let [_, picture, _] = self.outgoing();
+        dom::toggle_class("self", "off", picture.is_none());
         let stream = picture.and_then(|track| {
             let stream = MediaStream::new().ok()?;
             stream.add_track(&track);
@@ -162,22 +240,4 @@ impl Local {
         });
         dom::set_video("local-video", stream.as_ref());
     }
-}
-
-/// A button that switches one track off and on again.
-fn toggle_button(
-    id: &'static str,
-    track: Option<MediaStreamTrack>,
-    on: &'static str,
-    off: &'static str,
-) {
-    let Some(track) = track else {
-        return dom::set_disabled(id, true);
-    };
-    dom::on_click(id, move || {
-        let muted = track.enabled();
-        track.set_enabled(!muted);
-        dom::set_attribute(id, "aria-pressed", &muted.to_string());
-        dom::set_text(&format!("{id}-label"), if muted { off } else { on });
-    });
 }

@@ -44,6 +44,12 @@
         <input type="text" id="invite-link" readonly aria-label="Invite link" />
         <button type="button" class="button" id="copy-link">Copy</button>
       </div>
+      <fieldset class="devices">
+        <legend>Join with</legend>
+        <label><input type="checkbox" id="use-camera" autocomplete="off" /> Camera</label>
+        <label><input type="checkbox" id="use-microphone" autocomplete="off" /> Microphone</label>
+      </fieldset>
+      <p class="hint">Both stay off unless you switch them on. You can change this during the call.</p>
       <button type="button" class="button primary wide" id="join" disabled>Join meeting</button>
       <p class="error" id="join-error" role="alert"></p>
     </div>
@@ -53,6 +59,9 @@
     <video id="remote-video" autoplay playsinline></video>
 
     <p class="status" id="status" role="status"></p>
+    <p class="remote-off" id="remote-off" hidden>Your guest's camera is off</p>
+    <p class="notice" id="media-error" role="alert"></p>
+    <button type="button" class="button primary hear" id="hear" hidden>Tap to hear your guest</button>
 
     <div class="waiting" id="waiting">
       <h2>Waiting for your guest</h2>

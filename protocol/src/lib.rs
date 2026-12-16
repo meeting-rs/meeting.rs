@@ -17,6 +17,9 @@ pub enum Signal {
     Offer(String),
     Answer(String),
     IceCandidate(IceCandidate),
+    /// Whether the sender has a picture to show. A receiver cannot tell by
+    /// itself: its last frame just stays frozen.
+    Video(bool),
 }
 
 /// What the server sends to a client.

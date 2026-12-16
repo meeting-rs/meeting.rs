@@ -48,7 +48,7 @@ just dev
 
 1. Open http://localhost:8787. The page shows an invite link.
 2. Send the link to the other person, or open it in a second tab.
-3. Each of you chooses to join with video and audio, or sharing the screen, and grants the permission the browser asks for.
+3. Each of you switches on the camera or microphone if you want to, and joins. Both are off by default, and you can change them or share your screen during the call.
 
 `just lint` and `just test` check the code. `just smoke` tests signaling against a running `just dev`.
 

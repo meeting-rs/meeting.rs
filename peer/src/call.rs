@@ -53,6 +53,7 @@ impl Call {
         let on_track = Closure::<dyn FnMut(_)>::new(move |event: RtcTrackEvent| {
             remote.add_track(&event.track());
             dom::set_video("remote-video", Some(&remote));
+            dom::play_remote();
         });
         pc.set_ontrack(Some(on_track.as_ref().unchecked_ref()));
 
@@ -100,13 +101,22 @@ impl Call {
             call.attach().await?;
             offer(&call.pc, &call.outbox, false).await?;
         }
+        call.announce_video();
         Ok(call)
     }
 
     /// Replaces what this side is sending.
     pub(crate) async fn send(&mut self, outgoing: Outgoing) -> Result<(), JsValue> {
         self.outgoing = outgoing;
-        self.attach().await
+        self.attach().await?;
+        self.announce_video();
+        Ok(())
+    }
+
+    fn announce_video(&self) {
+        let _ = self
+            .outbox
+            .unbounded_send(Signal::Video(self.outgoing[1].is_some()));
     }
 
     /// Puts the outgoing tracks into their slots. The responder has no slots
@@ -131,6 +141,7 @@ impl Call {
                 set_local(&self.pc, RtcSdpType::Answer, &answer).await?;
                 let _ = self.outbox.unbounded_send(Signal::Answer(answer));
             }
+            Signal::Video(on) => show_remote_video(on),
             Signal::Answer(sdp) => self.set_remote(RtcSdpType::Answer, &sdp).await?,
             Signal::IceCandidate(candidate) => {
                 let init = RtcIceCandidateInit::new(&candidate.candidate);
@@ -161,7 +172,15 @@ impl Drop for Call {
         self.pc.set_oniceconnectionstatechange(None);
         self.pc.close();
         dom::set_video("remote-video", None);
+        dom::set_hidden("hear", true);
+        show_remote_video(true);
     }
+}
+
+/// Covers the guest's picture while there is none, rather than a frozen frame.
+fn show_remote_video(on: bool) {
+    dom::set_hidden("remote-off", on);
+    dom::toggle_class("call", "remote-off", !on);
 }
 
 async fn offer(pc: &RtcPeerConnection, outbox: &Outbox, ice_restart: bool) -> Result<(), JsValue> {
