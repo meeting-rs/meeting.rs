@@ -5,45 +5,15 @@ edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
-[features]
-default = ["std"]
-std = [
-    "tokio/rt-multi-thread",
-    "tokio/net",
-    "tokio/macros",
-    "tokio/sync",
-    "tokio/parking_lot",
-    "tokio/signal",
-]
-shuttle = [
-    "shuttle-axum",
-    "shuttle-runtime",
-    "tokio/rt-multi-thread",
-    "tokio/macros",
-]
-
 [dependencies]
-axum = { version = "0.7", features = ["ws"] }
+axum = { version = "0.8", features = ["ws"] }
 futures-util = "0.3"
 protocol = { version = "0.1", path = "../protocol" }
 serde_json = "1.0"
-tower-http = { version = "0.6", features = ["fs"] }
+tower-http = { version = "0.7", features = ["fs"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
-# Both `std` and `shuttle` features depend on it but with different futures from it.
 [dependencies.tokio]
-version = "1.43"
-default-features = false
-optional = true
-
-# Feature `shuttle` depend on it.
-[dependencies.shuttle-axum]
-version = "0.47"
-optional = true
-
-# Feature `shuttle` depend on it.
-[dependencies.shuttle-runtime]
-version = "0.47"
-default-features = false
-optional = true
+version = "1"
+features = ["macros", "net", "rt-multi-thread", "signal", "sync"]

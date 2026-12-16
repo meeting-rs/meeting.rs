@@ -26,8 +26,8 @@ pub fn route() -> Router {
     let app_state = AppState { db_holder };
 
     Router::new()
-        .nest_service("/", ServeDir::new("static"))
         .route("/websocket", get(websocket_handler))
+        .fallback_service(ServeDir::new("static"))
         .with_state(app_state.into())
 }
 
@@ -57,7 +57,9 @@ async fn websocket(stream: WebSocket, state: Arc<AppState>) {
             Ok(Event::Passphrase(passphrase)) => passphrase,
             _ => {
                 tx.send(Message::Text(
-                    serde_json::to_string(&Event::Error("Invalid passphrase.".into())).unwrap(),
+                    serde_json::to_string(&Event::Error("Invalid passphrase.".into()))
+                        .unwrap()
+                        .into(),
                 ))
                 .await
                 .unwrap();
@@ -70,7 +72,8 @@ async fn websocket(stream: WebSocket, state: Arc<AppState>) {
                 serde_json::to_string(&Event::Error(
                     "First message should be a passphrase string.".into(),
                 ))
-                .unwrap(),
+                .unwrap()
+                .into(),
             ))
             .await
             .unwrap();
@@ -91,7 +94,8 @@ async fn websocket(stream: WebSocket, state: Arc<AppState>) {
                 serde_json::to_string(&Event::Error(
                     "A session with the same passphrase already exists!".into(),
                 ))
-                .unwrap(),
+                .unwrap()
+                .into(),
             ))
             .await
             .unwrap();
@@ -112,7 +116,7 @@ async fn websocket(stream: WebSocket, state: Arc<AppState>) {
     let mut subscriber = db.subscribe(channel_for_opposite_role.clone());
     let subscribe_task = tokio::spawn(async move {
         while let Ok(msg) = subscriber.recv().await {
-            tx_clone.send(Message::Text(msg)).await.unwrap();
+            tx_clone.send(Message::Text(msg.into())).await.unwrap();
         }
     });
 
@@ -127,7 +131,7 @@ async fn websocket(stream: WebSocket, state: Arc<AppState>) {
                 // Return from the receiving task will end this session.
                 return;
             }
-            if db_clone.publish(&channel_for_role_clone, msg) == 0 {
+            if db_clone.publish(&channel_for_role_clone, msg.to_string()) == 0 {
                 warn!("Publish not successful.");
             }
         }
@@ -150,7 +154,9 @@ async fn websocket(stream: WebSocket, state: Arc<AppState>) {
     }
     let role_clone = role.clone();
     tx.send(Message::Text(
-        serde_json::to_string(&Event::Role(role_clone)).unwrap(),
+        serde_json::to_string(&Event::Role(role_clone))
+            .unwrap()
+            .into(),
     ))
     .await
     .unwrap();

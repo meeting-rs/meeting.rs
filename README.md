@@ -7,7 +7,6 @@ Meeting.rs is an online one-to-one video meeting application that utilizes WebRT
 <details>
 
 - [Features](#features)
-- [Demo](#demo)
 - [Usage](#usage)
 - [Deployment](#deployment)
 - [Project status](#project-status)
@@ -24,15 +23,13 @@ Meeting.rs is an online one-to-one video meeting application that utilizes WebRT
 - [x] Mute or unmute video and audio
 - [x] Screen sharing
 
-## Demo
-
-Please try the demo on https://meeting.shuttleapp.rs.
-
-Note that this demo is hosted on shuttle.rs with a Hobby plan, which means there may be limits on the number of requests.
-
 ## Usage
 
-To compile and run the coordinator server, and to compile the peer, you need to have the Rust toolchain installed. You should also install [wasm-pack](https://rustwasm.github.io/wasm-pack/installer/) and [just](https://github.com/casey/just) to build and run the application.
+To compile and run the coordinator server, and to compile the peer, you need to have the Rust toolchain installed. You should also install [wasm-pack](https://rustwasm.github.io/wasm-pack/installer/) and [just](https://github.com/casey/just) to build and run the application. The browser code also needs the WebAssembly target:
+
+```sh
+rustup target add wasm32-unknown-unknown
+```
 
 Once you have these prerequisites installed, run the following command:
 

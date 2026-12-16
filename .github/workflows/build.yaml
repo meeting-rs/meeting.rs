@@ -1,41 +1,31 @@
-# on: [workflow_dispatch, push, pull_request]
+name: Build
+
 on:
   workflow_dispatch:
   pull_request:
   push:
-    paths-ignore:
-      - ".github/**"
-      - "static/**"
-      - "justfile"
-      - "README.md"
-      - "Shuttle.toml"
-      - ".gitignore"
-
-name: Build
+    branches: [master]
 
 jobs:
   test:
-    strategy:
-      matrix:
-        os: [ubuntu-latest]
-        rust-toolchain: [stable]
-      fail-fast: false
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
-      - uses: extractions/setup-just@v1
-      - name: Checkout code
-        uses: actions/checkout@v3
-      - name: Install Rust toolchain
-        uses: actions-rs/toolchain@v1
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: ${{ matrix.rust-toolchain }}
-          profile: minimal
-          override: true
-      - name: Install wasm-pack
-        run: |
-          curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
-      - uses: rui314/setup-mold@v1
-      - name: Cache build artifacts
-        uses: Swatinem/rust-cache@v2
-      - name: Build code
+          targets: wasm32-unknown-unknown
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just,wasm-pack
+      - name: Check formatting
+        run: cargo fmt --all --check
+      - name: Lint server
+        run: cargo clippy --locked -p coordinator -p protocol --all-targets -- -D warnings
+      - name: Lint web client
+        run: cargo clippy --locked -p peer --target wasm32-unknown-unknown -- -D warnings
+      - name: Build
         run: just build
+      - name: Test
+        run: cargo test --locked -p coordinator -p protocol
