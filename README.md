@@ -2,6 +2,10 @@
 
 Meeting.rs is a one-to-one video meeting application built with WebRTC, Rust and WebAssembly. Signaling runs on Cloudflare Workers, and audio and video flow directly between the two browsers.
 
+**Try it, free:** https://meeting-rs.beamlight.workers.dev
+
+The public site runs on Cloudflare's free plan without a TURN relay, so calls between some networks may not connect.
+
 <details>
 
 - [Features](#features)

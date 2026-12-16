@@ -1,19 +1,25 @@
 #!/usr/bin/env python3
-"""Signaling tests against a running server: python3 tests/smoke.py [port].
+"""Signaling tests against a running server: python3 tests/smoke.py [port | url].
 
 Standard library only. The server allows 30 connections a minute per address.
 """
-import base64, json, os, secrets, socket, sys, time
+import base64, json, os, secrets, socket, ssl, sys, time
+from urllib.parse import urlsplit
 
-PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8787
+TARGET = sys.argv[1] if len(sys.argv) > 1 else "8787"
+URL = urlsplit(TARGET if "://" in TARGET else f"http://localhost:{TARGET}")
+TLS = URL.scheme == "https"
+ORIGIN = f"{URL.scheme}://{URL.netloc}"
 
 def new_id():
     return secrets.token_hex(16)
 
-def handshake(path, origin=f"http://localhost:{PORT}"):
-    s = socket.create_connection(("127.0.0.1", PORT), timeout=5)
+def handshake(path, origin=ORIGIN):
+    s = socket.create_connection((URL.hostname, URL.port or (443 if TLS else 80)), timeout=10)
+    if TLS:
+        s = ssl.create_default_context().wrap_socket(s, server_hostname=URL.hostname)
     key = base64.b64encode(os.urandom(16)).decode()
-    s.sendall((f"GET {path} HTTP/1.1\r\nHost: localhost:{PORT}\r\nUpgrade: websocket\r\n"
+    s.sendall((f"GET {path} HTTP/1.1\r\nHost: {URL.netloc}\r\nUpgrade: websocket\r\n"
                f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\n"
                f"Origin: {origin}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
     head = b""

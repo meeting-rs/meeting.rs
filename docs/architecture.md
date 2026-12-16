@@ -32,8 +32,8 @@ The Worker also serves `static/`.
 
 ## Limits and open items
 
-- Not yet verified on a real Cloudflare deployment: rate limiting, hibernation
-  wake-up, TURN, and media between two networks.
+- Deployed at https://meeting-rs.beamlight.workers.dev. Not yet verified there:
+  hibernation wake-up, TURN, and media between two browsers.
 - A dropped signaling socket restarts the call, even if media was still flowing.
 - There are no browser tests; `tests/smoke.py` covers signaling only.
 
