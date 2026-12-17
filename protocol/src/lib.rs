@@ -61,6 +61,21 @@ pub struct IceServer {
     pub credential: Option<String>,
 }
 
+impl IceServer {
+    /// A TURN relay with a fixed login, given as `host:port`. TCP is offered
+    /// too, for networks that block UDP.
+    pub fn relay(server: &str, username: String, credential: String) -> Self {
+        Self {
+            urls: vec![
+                format!("turn:{server}"),
+                format!("turn:{server}?transport=tcp"),
+            ],
+            username: Some(username),
+            credential: Some(credential),
+        }
+    }
+}
+
 /// What happens to a client that wants to join a room.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Admission {
@@ -90,6 +105,20 @@ pub fn is_valid_id(id: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_fixed_relay_is_offered_over_udp_and_tcp() {
+        let server = IceServer::relay("example.com:3478", "user".into(), "secret".into());
+        assert_eq!(
+            server.urls,
+            [
+                "turn:example.com:3478",
+                "turn:example.com:3478?transport=tcp"
+            ]
+        );
+        assert_eq!(server.username.as_deref(), Some("user"));
+        assert_eq!(server.credential.as_deref(), Some("secret"));
+    }
 
     #[test]
     fn a_room_holds_two_peers() {

@@ -78,7 +78,25 @@ The deploy command:
 
 ### TURN
 
-Without TURN, only STUN is used and calls fail between some networks. To enable it, create a TURN key in the Cloudflare dashboard (Realtime), then store its id and API token as Worker secrets:
+Without TURN, only STUN is used and calls fail between some networks. Enable it with either option below.
+
+With a relay that issues a fixed username and password, such as [ExpressTURN](https://www.expressturn.com), store three Worker secrets. `TURN_SERVER` is `host:port`, without a `turn:` prefix:
+
+```sh
+npx wrangler secret put TURN_SERVER
+```
+
+```sh
+npx wrangler secret put TURN_USERNAME
+```
+
+```sh
+npx wrangler secret put TURN_PASSWORD
+```
+
+Every visitor's browser receives this login, so anyone can copy it and use up your quota.
+
+With Cloudflare, which issues short-lived logins and takes priority when both are set, create a TURN key in the Cloudflare dashboard (Realtime), then store its id and API token as Worker secrets:
 
 ```sh
 npx wrangler secret put TURN_KEY_ID

@@ -95,18 +95,31 @@ impl Room {
         Ok(())
     }
 
-    /// Short-lived TURN credentials, or plain STUN when TURN is not configured.
+    /// Cloudflare TURN if configured, otherwise STUN plus the fixed relay if
+    /// there is one.
     async fn ice_servers(&self) -> Vec<IceServer> {
         match self.turn_servers().await {
             Ok(Some(servers)) => return servers,
             Ok(None) => {}
             Err(error) => console_error!("TURN credentials unavailable: {error}"),
         }
-        vec![IceServer {
+        let mut servers = vec![IceServer {
             urls: vec![STUN_URL.into()],
             username: None,
             credential: None,
-        }]
+        }];
+        servers.extend(self.fixed_relay());
+        servers
+    }
+
+    /// A relay from any provider that issues a fixed username and password.
+    fn fixed_relay(&self) -> Option<IceServer> {
+        let secret = |name| Some(self.env.secret(name).ok()?.to_string());
+        Some(IceServer::relay(
+            &secret("TURN_SERVER")?,
+            secret("TURN_USERNAME")?,
+            secret("TURN_PASSWORD")?,
+        ))
     }
 
     async fn turn_servers(&self) -> Result<Option<Vec<IceServer>>> {

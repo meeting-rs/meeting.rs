@@ -25,8 +25,9 @@ The Worker also serves `static/`.
 - Upgrades must come from the same origin.
 - Each client address gets 30 connections a minute, counted per Cloudflare location.
 - Messages over 64 KiB, or that are not a `Signal`, remove the sender.
-- TURN credentials are created per session and expire after a day. The TURN key
-  stays in the Worker.
+- Cloudflare TURN credentials are created per session and expire after a day.
+  The TURN key stays in the Worker. A fixed relay login (`TURN_SERVER`,
+  `TURN_USERNAME`, `TURN_PASSWORD`) is sent to every client as it is.
 - The room id is part of the WebSocket path, so it appears in request logs if you
   turn on Workers observability.
 
