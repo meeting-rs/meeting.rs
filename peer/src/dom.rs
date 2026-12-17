@@ -3,6 +3,7 @@
 use gloo_events::EventListener;
 use gloo_timers::callback::Timeout;
 use gloo_utils::document;
+use js_sys::Reflect;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{Element, HtmlElement, HtmlInputElement, HtmlMediaElement, MediaStream};
@@ -43,7 +44,7 @@ pub(crate) fn toggle_class(id: &str, class: &str, on: bool) {
         .toggle_with_force(class, on);
 }
 
-pub(crate) fn set_video(id: &str, stream: Option<&MediaStream>) {
+pub(crate) fn set_media(id: &str, stream: Option<&MediaStream>) {
     element::<HtmlMediaElement>(id).set_src_object(stream);
 }
 
@@ -64,11 +65,18 @@ pub(crate) fn notice(text: &str) {
 /// Browsers may refuse to start sound by itself, above all when this side has no
 /// camera or microphone open. Then a button asks for the click they want.
 pub(crate) fn play_remote() {
-    let Ok(promise) = element::<HtmlMediaElement>("remote-video").play() else {
-        return;
-    };
-    spawn_local(async move {
-        let blocked = JsFuture::from(promise).await.is_err();
-        set_hidden("hear", !blocked);
-    });
+    set_hidden("hear", true);
+    for id in ["remote-video", "remote-screen-audio"] {
+        let Ok(promise) = element::<HtmlMediaElement>(id).play() else {
+            continue;
+        };
+        spawn_local(async move {
+            // Other failures only mean that a newer track replaced the source.
+            if let Err(error) = JsFuture::from(promise).await
+                && Reflect::get(&error, &"name".into()).is_ok_and(|name| name == "NotAllowedError")
+            {
+                set_hidden("hear", false);
+            }
+        });
+    }
 }

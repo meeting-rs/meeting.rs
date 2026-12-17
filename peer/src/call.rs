@@ -48,12 +48,25 @@ impl Call {
         });
         pc.set_onicecandidate(Some(on_candidate.as_ref().unchecked_ref()));
 
-        // Tracks are swapped in and out, so they arrive without a stream.
+        // Tracks are swapped in and out, so they arrive without a stream. Screen
+        // sound gets a player of its own: some browsers play only one of the
+        // audio tracks given to an element.
         let remote = MediaStream::new()?;
-        let on_track = Closure::<dyn FnMut(_)>::new(move |event: RtcTrackEvent| {
-            remote.add_track(&event.track());
-            dom::set_video("remote-video", Some(&remote));
-            dom::play_remote();
+        let remote_screen = MediaStream::new()?;
+        let on_track = Closure::<dyn FnMut(_)>::new({
+            let pc = pc.clone();
+            move |event: RtcTrackEvent| {
+                // The third slot of `Outgoing` is the screen's sound.
+                let screen = JsValue::from(event.transceiver()) == pc.get_transceivers().get(2);
+                let (element, stream) = if screen {
+                    ("remote-screen-audio", &remote_screen)
+                } else {
+                    ("remote-video", &remote)
+                };
+                stream.add_track(&event.track());
+                dom::set_media(element, Some(stream));
+                dom::play_remote();
+            }
         });
         pc.set_ontrack(Some(on_track.as_ref().unchecked_ref()));
 
@@ -171,7 +184,8 @@ impl Drop for Call {
         self.pc.set_ontrack(None);
         self.pc.set_oniceconnectionstatechange(None);
         self.pc.close();
-        dom::set_video("remote-video", None);
+        dom::set_media("remote-video", None);
+        dom::set_media("remote-screen-audio", None);
         dom::set_hidden("hear", true);
         show_remote_video(true);
     }

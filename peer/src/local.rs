@@ -238,6 +238,6 @@ impl Local {
             stream.add_track(&track);
             Some(stream)
         });
-        dom::set_video("local-video", stream.as_ref());
+        dom::set_media("local-video", stream.as_ref());
     }
 }
