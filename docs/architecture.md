@@ -38,6 +38,24 @@ The Worker also serves `static/`.
 - A dropped signaling socket restarts the call, even if media was still flowing.
 - There are no browser tests; `tests/smoke.py` covers signaling only.
 
+## Past bugs
+
+### Guest silent until the speaker turned their camera on
+
+Fixed in `54d29f5` (December 2026).
+
+- **Symptom:** a guest could not hear someone who had only the microphone on.
+  Mute and unmute seemed to do nothing. Switching the camera on brought the sound,
+  which stayed after the camera was off again, until the next connection.
+- **Cause:** the listener played the voice and the picture through one `<video>`
+  element. All three slots are negotiated even when unused, so there is always a
+  video track, and with the camera off it delivers no frames. The element started
+  nothing, sound included, until a first frame arrived.
+- **Fix:** each incoming track has its own element, and the `<video>` is muted and
+  carries only the picture. Keep voice out of it.
+- **Retesting:** the fix is on the listening side, so the listener has to reload
+  the page. To check, join with only the microphone on.
+
 ## Costs
 
 [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing)
