@@ -66,7 +66,7 @@ pub(crate) fn notice(text: &str) {
 /// camera or microphone open. Then a button asks for the click they want.
 pub(crate) fn play_remote() {
     set_hidden("hear", true);
-    for id in ["remote-video", "remote-screen-audio"] {
+    for id in ["remote-video", "remote-audio", "remote-screen-audio"] {
         let Ok(promise) = element::<HtmlMediaElement>(id).play() else {
             continue;
         };
