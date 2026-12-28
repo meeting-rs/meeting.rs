@@ -12,4 +12,4 @@ crate-type = ["cdylib"]
 protocol.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-worker = "0.9"
+worker = "0.10"
